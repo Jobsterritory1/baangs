@@ -35,30 +35,43 @@ export default function AttendanceScreen() {
   const { user } = useAuth();
 
   useEffect(() => {
-    fetchTodayAttendance();
-    requestPermissions();
-  }, []);
+    if (user && user.role === 'technician') {
+      fetchTodayAttendance();
+      requestPermissions();
+    }
+  }, [user]);
 
   const requestPermissions = async () => {
-    const { status: locationStatus } = await Location.requestForegroundPermissionsAsync();
-    const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
-    
-    if (locationStatus !== 'granted' || cameraStatus !== 'granted') {
-      Alert.alert(
-        'Permissions Required',
-        'Please enable location and camera permissions for attendance tracking'
-      );
+    try {
+      const { status: locationStatus } = await Location.requestForegroundPermissionsAsync();
+      const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
+      
+      if (locationStatus !== 'granted' || cameraStatus !== 'granted') {
+        Alert.alert(
+          'Permissions Required',
+          'Please enable location and camera permissions for attendance tracking'
+        );
+      }
+    } catch (error) {
+      console.error('Error requesting permissions:', error);
     }
   };
 
   const fetchTodayAttendance = async () => {
-    if (!user?.staff_id) return;
+    if (!user?.staff_id) {
+      console.log('No staff_id found for user');
+      return;
+    }
     
     try {
       const response = await api.get(`/attendance/today/${user.staff_id}`);
-      setTodayAttendance(response.data);
-    } catch (error) {
-      console.error('Error fetching attendance:', error);
+      if (response.data) {
+        setTodayAttendance(response.data);
+      }
+    } catch (error: any) {
+      if (error.response?.status !== 404) {
+        console.error('Error fetching attendance:', error);
+      }
     }
   };
 
@@ -168,6 +181,27 @@ export default function AttendanceScreen() {
   const isCheckedIn = todayAttendance && !todayAttendance.checkout_time;
   const isCheckedOut = todayAttendance?.checkout_time;
 
+  // Only technicians can access attendance
+  if (user?.role !== 'technician') {
+    return (
+      <View style={styles.centerContainer}>
+        <Ionicons name="lock-closed" size={64} color="#C7C7CC" />
+        <Text style={styles.emptyText}>Attendance is only available for technicians</Text>
+      </View>
+    );
+  }
+
+  // Check if staff_id exists
+  if (!user?.staff_id) {
+    return (
+      <View style={styles.centerContainer}>
+        <Ionicons name="alert-circle" size={64} color="#FF9500" />
+        <Text style={styles.emptyText}>Staff profile not linked</Text>
+        <Text style={styles.emptySubtext}>Please contact admin to link your staff profile</Text>
+      </View>
+    );
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.statusCard}>
@@ -242,6 +276,25 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F2F2F7',
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  emptyText: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#3C3C43',
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginTop: 8,
+    textAlign: 'center',
   },
   content: {
     padding: 16,
