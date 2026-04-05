@@ -115,6 +115,13 @@ class JobUpdate(BaseModel):
     visit_notes: Optional[str] = None
     expense: Optional[float] = None
     assigned_staff_id: Optional[str] = None
+    scanned_barcodes: Optional[list] = None
+    item_photos: Optional[list] = None
+    payment_collected: Optional[bool] = None
+    payment_amount: Optional[float] = None
+    payment_method: Optional[str] = None
+    payment_reference: Optional[str] = None
+    payment_remarks: Optional[str] = None
 
 class AttendanceCheckIn(BaseModel):
     staff_id: str
@@ -141,7 +148,11 @@ class InvoiceCreate(BaseModel):
 
 # Auth Routes
 @api_router.post("/auth/register")
-async def register(user_data: UserRegister):
+async def register(user_data: UserRegister, current_user: dict = Depends(get_current_user)):
+    # Only admins can create new users
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admins can create new users")
+    
     # Check if user exists
     existing_user = await db.users.find_one({"email": user_data.email})
     if existing_user:
@@ -173,8 +184,16 @@ async def register(user_data: UserRegister):
     result = await db.users.insert_one(user)
     user_id = str(result.inserted_id)
     
-    # Create token
-    access_token = create_access_token({"sub": user_id})
+    return {
+        "message": "User created successfully",
+        "user": {
+            "id": user_id,
+            "username": user_data.username,
+            "email": user_data.email,
+            "role": user_data.role,
+            "staff_id": staff_id
+        }
+    }
     
     return {
         "access_token": access_token,
@@ -375,7 +394,7 @@ async def update_job(job_id: str, update_data: JobUpdate, current_user: dict = D
         await db.jobs.update_one({"_id": ObjectId(job_id)}, {"$set": update_fields})
     
     # Create daily update log
-    if update_data.status or update_data.visit_notes or update_data.expense:
+    if update_data.status or update_data.visit_notes or update_data.expense or update_data.payment_collected:
         staff = await db.staff.find_one({"_id": ObjectId(current_user.get("staff_id", ""))}) if current_user.get("staff_id") else None
         
         daily_update = {
@@ -386,12 +405,47 @@ async def update_job(job_id: str, update_data: JobUpdate, current_user: dict = D
             "status": update_data.status or job["status"],
             "visit_notes": update_data.visit_notes or "",
             "expense": update_data.expense or 0,
+            "scanned_barcodes": update_data.scanned_barcodes or [],
+            "item_photos": update_data.item_photos or [],
+            "payment_collected": update_data.payment_collected or False,
+            "payment_amount": update_data.payment_amount or 0,
+            "payment_method": update_data.payment_method or "",
+            "payment_reference": update_data.payment_reference or "",
+            "payment_remarks": update_data.payment_remarks or "",
+            "payment_date": datetime.utcnow() if update_data.payment_collected else None,
             "update_time": datetime.utcnow()
         }
         await db.daily_updates.insert_one(daily_update)
     
     updated_job = await db.jobs.find_one({"_id": ObjectId(job_id)})
     return {"id": str(updated_job["_id"]), **{k: v for k, v in updated_job.items() if k != "_id"}}
+
+# Job Updates History
+@api_router.get("/jobs/{job_id}/updates")
+async def get_job_updates(job_id: str, current_user: dict = Depends(get_current_user)):
+    job = await db.jobs.find_one({"_id": ObjectId(job_id)})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
+    updates = await db.daily_updates.find({"job_id": job["job_id"]}).sort("update_time", -1).to_list(100)
+    return [{**{k: v for k, v in u.items() if k != "_id"}} for u in updates]
+
+# User Management Routes (Admin Only)
+@api_router.get("/users")
+async def get_users(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    users = await db.users.find().to_list(1000)
+    return [{ "id": str(u["_id"]), "username": u["username"], "email": u["email"], "role": u["role"], "status": u.get("status", "active"), "staff_id": u.get("staff_id") } for u in users]
+
+@api_router.put("/users/{user_id}/status")
+async def update_user_status(user_id: str, status: str, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    await db.users.update_one({"_id": ObjectId(user_id)}, {"$set": {"status": status}})
+    return {"message": "User status updated successfully"}
 
 # Attendance Routes
 @api_router.post("/attendance/checkin")
