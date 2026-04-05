@@ -110,6 +110,11 @@ class JobCreate(BaseModel):
     scheduled_date: str
     preferred_time: Optional[str] = None
 
+# Inventory Models - defined here so JobUpdate can reference them
+class InventoryUsage(BaseModel):
+    barcode: str
+    quantity_used: int
+
 class JobUpdate(BaseModel):
     status: Optional[str] = None
     visit_notes: Optional[str] = None
@@ -148,25 +153,22 @@ class InvoiceCreate(BaseModel):
     payment_mode: str
     payment_id: Optional[str] = None
 
-# Inventory Models (defined before JobUpdate to allow reference)
-class InventoryUsage(BaseModel):
-    barcode: str
-    quantity_used: int
+# Inventory Models (more details)
+class InventoryItemCreate(BaseModel):
+    status: Optional[str] = None
+    visit_notes: Optional[str] = None
+    expense: Optional[float] = None
+    assigned_staff_id: Optional[str] = None
+    scanned_barcodes: Optional[list] = None
+    item_photos: Optional[list] = None
+    payment_collected: Optional[bool] = None
+    payment_amount: Optional[float] = None
+    payment_method: Optional[str] = None
+    payment_reference: Optional[str] = None
+    payment_remarks: Optional[str] = None
+    inventory_usage: Optional[List[InventoryUsage]] = None
 
-class JobUpdate(BaseModel):
-    barcode: str
-    item_name: str
-    category: str
-    brand: Optional[str] = None
-    unit_type: str = "pieces"
-    purchase_price: float
-    selling_price: float
-    opening_quantity: int
-    minimum_stock_level: int = 10
-    item_photo: Optional[str] = None
-    remarks: Optional[str] = None
-
-class InventoryItemUpdate(BaseModel):
+class InventoryItemCreate(BaseModel):
     barcode: Optional[str] = None
     item_name: Optional[str] = None
     category: Optional[str] = None
@@ -183,10 +185,6 @@ class StockAdjustment(BaseModel):
     inventory_item_id: str
     quantity_change: int  # positive for addition, negative for reduction
     remarks: str
-
-class InventoryUsage(BaseModel):
-    barcode: str
-    quantity_used: int
 
 # Auth Routes
 @api_router.post("/auth/register")
