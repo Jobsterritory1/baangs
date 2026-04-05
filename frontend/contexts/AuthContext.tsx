@@ -35,6 +35,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loadStoredAuth = async () => {
     try {
+      // Add a small delay to ensure AsyncStorage is ready
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
       const storedToken = await AsyncStorage.getItem('auth_token');
       const storedUser = await AsyncStorage.getItem('user_data');
       
@@ -42,8 +45,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setToken(storedToken);
         setUser(JSON.parse(storedUser));
       }
-    } catch (error) {
-      console.error('Error loading auth:', error);
+    } catch (error: any) {
+      // Handle AsyncStorage errors gracefully
+      console.error('Error loading auth:', error?.message || error);
+      // Clear any corrupted data
+      try {
+        await AsyncStorage.clear();
+      } catch (clearError) {
+        console.error('Error clearing storage:', clearError);
+      }
     } finally {
       setLoading(false);
     }
