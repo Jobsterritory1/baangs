@@ -15,11 +15,23 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { BarCodeScanner } from 'expo-barcode-scanner';
 import api from '../../utils/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { format } from 'date-fns';
 import { Picker } from '@react-native-picker/picker';
+
+// Conditionally import BarCodeScanner - it may not be available in Expo Go
+let BarCodeScanner: any = null;
+let barcodeScannerAvailable = false;
+
+try {
+  const BarcodeModule = require('expo-barcode-scanner');
+  BarCodeScanner = BarcodeModule.BarCodeScanner;
+  barcodeScannerAvailable = true;
+} catch (error) {
+  console.log('Barcode scanner not available - this is normal in Expo Go');
+  barcodeScannerAvailable = false;
+}
 
 interface Job {
   id: string;
@@ -78,12 +90,16 @@ export default function JobDetailScreen() {
   useEffect(() => {
     fetchJob();
     fetchJobUpdates();
-    requestPermissions();
+    if (barcodeScannerAvailable) {
+      requestPermissions();
+    }
   }, [id]);
 
   const requestPermissions = async () => {
-    const { status } = await BarCodeScanner.requestPermissionsAsync();
-    setHasPermission(status === 'granted');
+    if (barcodeScannerAvailable && BarCodeScanner) {
+      const { status } = await BarCodeScanner.requestPermissionsAsync();
+      setHasPermission(status === 'granted');
+    }
   };
 
   const fetchJob = async () => {
@@ -112,6 +128,34 @@ export default function JobDetailScreen() {
     setScannedBarcodes([...scannedBarcodes, data]);
     setShowScannerModal(false);
     Alert.alert('Barcode Scanned', `Type: ${type}\nData: ${data}`);
+  };
+
+  const openBarcodeScanner = () => {
+    if (!barcodeScannerAvailable) {
+      Alert.alert(
+        'Barcode Scanner Unavailable',
+        'Barcode scanning requires a development build. You can manually enter barcode values instead.',
+        [
+          { text: 'OK' },
+          {
+            text: 'Enter Manually',
+            onPress: () => {
+              Alert.prompt(
+                'Enter Barcode',
+                'Enter the barcode value:',
+                (text) => {
+                  if (text && text.trim()) {
+                    setScannedBarcodes([...scannedBarcodes, text.trim()]);
+                  }
+                }
+              );
+            },
+          },
+        ]
+      );
+      return;
+    }
+    setShowScannerModal(true);
   };
 
   const takeItemPhoto = async () => {
@@ -397,10 +441,12 @@ export default function JobDetailScreen() {
                 <Text style={styles.label}>Scanned Items</Text>
                 <TouchableOpacity
                   style={styles.scanButton}
-                  onPress={() => setShowScannerModal(true)}
+                  onPress={openBarcodeScanner}
                 >
                   <Ionicons name="barcode-outline" size={24} color="#007AFF" />
-                  <Text style={styles.scanButtonText}>Scan Barcode</Text>
+                  <Text style={styles.scanButtonText}>
+                    {barcodeScannerAvailable ? 'Scan Barcode' : 'Enter Barcode'}
+                  </Text>
                 </TouchableOpacity>
                 {scannedBarcodes.map((barcode, index) => (
                   <View key={index} style={styles.barcodeItem}>
@@ -500,30 +546,32 @@ export default function JobDetailScreen() {
       </Modal>
 
       {/* Barcode Scanner Modal */}
-      <Modal
-        visible={showScannerModal}
-        animationType="slide"
-        onRequestClose={() => setShowScannerModal(false)}
-      >
-        <View style={styles.scannerContainer}>
-          <View style={styles.scannerHeader}>
-            <Text style={styles.scannerTitle}>Scan Barcode</Text>
-            <TouchableOpacity onPress={() => setShowScannerModal(false)}>
-              <Ionicons name="close" size={32} color="#fff" />
-            </TouchableOpacity>
-          </View>
-          {hasPermission ? (
-            <BarCodeScanner
-              onBarCodeScanned={handleBarCodeScanned}
-              style={StyleSheet.absoluteFillObject}
-            />
-          ) : (
-            <View style={styles.centerContainer}>
-              <Text style={styles.errorText}>Camera permission not granted</Text>
+      {barcodeScannerAvailable && BarCodeScanner && (
+        <Modal
+          visible={showScannerModal}
+          animationType="slide"
+          onRequestClose={() => setShowScannerModal(false)}
+        >
+          <View style={styles.scannerContainer}>
+            <View style={styles.scannerHeader}>
+              <Text style={styles.scannerTitle}>Scan Barcode</Text>
+              <TouchableOpacity onPress={() => setShowScannerModal(false)}>
+                <Ionicons name="close" size={32} color="#fff" />
+              </TouchableOpacity>
             </View>
-          )}
-        </View>
-      </Modal>
+            {hasPermission ? (
+              <BarCodeScanner
+                onBarCodeScanned={handleBarCodeScanned}
+                style={StyleSheet.absoluteFillObject}
+              />
+            ) : (
+              <View style={styles.centerContainer}>
+                <Text style={styles.errorText}>Camera permission not granted</Text>
+              </View>
+            )}
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
