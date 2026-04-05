@@ -41,14 +41,24 @@ export default function TabsLayout() {
           }}
         />
       )}
+      <Tabs.Screen
+        name="dashboard"
+        options={{
+          title: 'Dashboard',
+          headerTitle: 'Dashboard',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="stats-chart" size={size} color={color} />
+          ),
+        }}
+      />
       {user?.role === 'admin' && (
         <Tabs.Screen
-          name="dashboard"
+          name="users"
           options={{
-            title: 'Dashboard',
-            headerTitle: 'Dashboard',
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="stats-chart" size={size} color={color} />
+            title: 'Users',
+            headerTitle: 'User Management',
+            tabBarIcon: ({ color, size}) => (
+              <Ionicons name="people" size={size} color={color} />
             ),
           }}
         />

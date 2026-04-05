@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../contexts/AuthContext';
 import api from '../../utils/api';
 
 interface DashboardStats {
@@ -26,6 +27,7 @@ export default function DashboardScreen() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const { user } = useAuth();
 
   useEffect(() => {
     fetchStats();
@@ -56,6 +58,54 @@ export default function DashboardScreen() {
     );
   }
 
+  // Technician Dashboard
+  if (user?.role === 'technician') {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        <Text style={styles.sectionTitle}>My Jobs Overview</Text>
+        <View style={styles.statsGrid}>
+          <View style={[styles.statCard, { backgroundColor: '#FF9500' }]}>
+            <Ionicons name="time" size={32} color="#fff" />
+            <Text style={styles.statValue}>{stats?.pending_jobs || 0}</Text>
+            <Text style={styles.statLabel}>Pending</Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: '#5856D6' }]}>
+            <Ionicons name="hammer" size={32} color="#fff" />
+            <Text style={styles.statValue}>{stats?.in_progress_jobs || 0}</Text>
+            <Text style={styles.statLabel}>In Progress</Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: '#34C759' }]}>
+            <Ionicons name="checkmark-circle" size={32} color="#fff" />
+            <Text style={styles.statValue}>{stats?.completed_jobs || 0}</Text>
+            <Text style={styles.statLabel}>Completed</Text>
+          </View>
+          <View style={[styles.statCard, { backgroundColor: '#007AFF' }]}>
+            <Ionicons name="briefcase" size={32} color="#fff" />
+            <Text style={styles.statValue}>{stats?.total_jobs || 0}</Text>
+            <Text style={styles.statLabel}>Total Jobs</Text>
+          </View>
+        </View>
+
+        <View style={styles.infoCard}>
+          <Ionicons name="information-circle" size={24} color="#007AFF" />
+          <View style={styles.infoText}>
+            <Text style={styles.infoTitle}>Today's Focus</Text>
+            <Text style={styles.infoDescription}>
+              {stats?.pending_jobs || 0} jobs pending · {stats?.in_progress_jobs || 0} in progress
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // Admin Dashboard
   return (
     <ScrollView
       style={styles.container}
@@ -248,6 +298,32 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   resourceLabel: {
+    fontSize: 14,
+    color: '#8E8E93',
+    marginTop: 4,
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  infoText: {
+    flex: 1,
+  },
+  infoTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000',
+  },
+  infoDescription: {
     fontSize: 14,
     color: '#8E8E93',
     marginTop: 4,

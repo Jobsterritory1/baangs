@@ -87,26 +87,43 @@ export default function AttendanceScreen() {
       return;
     }
 
+    if (!user?.staff_id) {
+      Alert.alert('Error', 'Staff ID not found. Please contact admin.');
+      return;
+    }
+
     setLoading(true);
     try {
+      // Check location permission
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Denied', 'Location permission is required for attendance');
+        setLoading(false);
+        return;
+      }
+
       // Get location
-      const location = await Location.getCurrentPositionAsync({});
+      const location = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
       
       const response = await api.post('/attendance/checkin', {
-        staff_id: user?.staff_id,
+        staff_id: user.staff_id,
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
         photo: photoUri,
         remarks: remarks,
       });
 
-      setTodayAttendance(response.data);
+      // Fetch updated attendance
+      await fetchTodayAttendance();
       setPhotoUri(null);
       setRemarks('');
       Alert.alert('Success', 'Checked in successfully');
     } catch (error: any) {
       console.error('Error checking in:', error);
-      Alert.alert('Error', error.response?.data?.detail || 'Failed to check in');
+      const message = error.response?.data?.detail || 'Failed to check in';
+      Alert.alert('Error', message);
     } finally {
       setLoading(false);
     }

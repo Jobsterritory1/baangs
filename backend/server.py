@@ -473,9 +473,14 @@ async def checkin(data: AttendanceCheckIn, current_user: dict = Depends(get_curr
     }
     
     result = await db.attendance.insert_one(attendance)
-    attendance["id"] = str(result.inserted_id)
     
-    return attendance
+    return {
+        "id": str(result.inserted_id),
+        "staff_id": data.staff_id,
+        "date": today,
+        "checkin_time": attendance["checkin_time"].isoformat(),
+        "message": "Checked in successfully"
+    }
 
 @api_router.post("/attendance/checkout")
 async def checkout(data: AttendanceCheckOut, current_user: dict = Depends(get_current_user)):
